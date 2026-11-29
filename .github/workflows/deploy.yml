@@ -32,12 +32,28 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Deploy stack
         if: github.event.action != 'closed'
+        id: deploy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.number || '' }}
-        run: bun alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input
+        run: |
+          set -o pipefail
+          bun alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input | tee deploy.log
+          PREVIEW_URL=$(grep -oE 'https://[a-zA-Z0-9._-]+\.workers\.dev' deploy.log | tail -n 1 || true)
+          echo "url=$PREVIEW_URL" >> "$GITHUB_OUTPUT"
+      - name: Comment preview URL on PR
+        if: github.event_name == 'pull_request' && github.event.action != 'closed' && steps.deploy.outputs.url != ''
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        with:
+          header: preview-deployment
+          message: |
+            ### Preview Deployment
+
+            - **Stage:** `${{ env.ALCHEMY_STAGE }}`
+            - **URL:** ${{ steps.deploy.outputs.url }}
+            - **Commit:** `${{ github.sha }}`
       - name: Destroy preview stack
         if: github.event_name == 'pull_request' && github.event.action == 'closed'
         env:
@@ -46,3 +62,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULL_REQUEST: ${{ github.event.number }}
         run: bun alchemy destroy --stage "$ALCHEMY_STAGE" --yes --no-input
+      - name: Update preview comment on teardown
+        if: github.event_name == 'pull_request' && github.event.action == 'closed'
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        with:
+          header: preview-deployment
+          message: |
+            ### Preview Deployment
+
+            Preview stage `${{ env.ALCHEMY_STAGE }}` has been destroyed.
