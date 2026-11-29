@@ -7,7 +7,7 @@ export default defineConfig({
     ...cloudflare.env,
     astro: true,
   },
-  ignorePatterns: [...cloudflare.ignorePatterns, "dist/**", ".astro/**"],
+  ignorePatterns: [...cloudflare.ignorePatterns, "dist/**", ".astro/**", ".alchemy/**"],
   jsPlugins: ["eslint-plugin-astro"],
   overrides: [
     {
