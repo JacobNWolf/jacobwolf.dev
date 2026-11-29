@@ -1,0 +1,73 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && format('staging-{0}', github.event.number) || 'prod' }}
+  cancel-in-progress: false
+
+env:
+  ALCHEMY_STAGE: ${{ github.event_name == 'pull_request' && format('staging-{0}', github.event.number) || 'prod' }}
+
+jobs:
+  deploy:
+    name: ${{ github.event.action == 'closed' && 'Destroy Preview' || (github.event_name == 'pull_request' && 'Deploy Preview' || 'Deploy Production') }}
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Mise tools
+        uses: jdx/mise-action@v5
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Deploy stack
+        if: github.event.action != 'closed'
+        id: deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.number || '' }}
+        run: |
+          set -o pipefail
+          bun alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input | tee deploy.log
+          PREVIEW_URL=$(grep -oE 'https://[a-zA-Z0-9._-]+\.workers\.dev' deploy.log | tail -n 1 || true)
+          echo "url=$PREVIEW_URL" >> "$GITHUB_OUTPUT"
+      - name: Comment preview URL on PR
+        if: github.event_name == 'pull_request' && github.event.action != 'closed' && steps.deploy.outputs.url != ''
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        with:
+          header: preview-deployment
+          message: |
+            ### Preview Deployment
+
+            - **Stage:** `${{ env.ALCHEMY_STAGE }}`
+            - **URL:** ${{ steps.deploy.outputs.url }}
+            - **Commit:** `${{ github.sha }}`
+      - name: Destroy preview stack
+        if: github.event_name == 'pull_request' && github.event.action == 'closed'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PULL_REQUEST: ${{ github.event.number }}
+        run: bun alchemy destroy --stage "$ALCHEMY_STAGE" --yes --no-input
+      - name: Update preview comment on teardown
+        if: github.event_name == 'pull_request' && github.event.action == 'closed'
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        with:
+          header: preview-deployment
+          message: |
+            ### Preview Deployment
+
+            Preview stage `${{ env.ALCHEMY_STAGE }}` has been destroyed.

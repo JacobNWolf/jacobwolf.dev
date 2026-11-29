@@ -4,7 +4,11 @@
   "type": "module",
   "module": "index.ts",
   "scripts": {
-    "dev": "astro dev",
+    "dev": "alchemy dev",
+    "dev:astro": "astro dev",
+    "plan": "alchemy plan",
+    "deploy": "alchemy deploy",
+    "destroy": "alchemy destroy",
     "build": "astro build",
     "preview": "astro preview",
     "format": "oxfmt",
@@ -18,9 +22,15 @@
     "astro": "^7.4.13"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "^2.0.0-beta.87",
+    "@alchemy.run/frontend-frameworks": "^2.0.0-beta.87",
     "@astrojs/compiler-rs": "^0.5.3",
     "@cloudflare/oxlint-config": "^0.2.0",
+    "@effect/platform-bun": "^4.1.7",
+    "@effect/platform-node": "^4.1.7",
     "@types/bun": "latest",
+    "alchemy": "^2.0.0-beta.87",
+    "effect": "^4.1.7",
     "eslint-plugin-astro": "^3.2.3",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
