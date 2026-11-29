@@ -1,0 +1,28 @@
+{
+  "name": "jacobwolf.dev",
+  "private": true,
+  "type": "module",
+  "module": "index.ts",
+  "scripts": {
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "prepare": "husky",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@astrojs/compiler-rs": "^0.5.3",
+    "@cloudflare/oxlint-config": "^0.2.0",
+    "@types/bun": "latest",
+    "eslint-plugin-astro": "^3.2.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}
